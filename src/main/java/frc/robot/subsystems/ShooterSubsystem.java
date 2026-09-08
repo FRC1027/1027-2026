@@ -87,7 +87,7 @@ public class ShooterSubsystem extends SubsystemBase {
         SmartDashboard.putNumber("Shooter/VelocityEfficiency", ShooterConstants.VELOCITY_EFFICIENCY);
 
         // Publish a changable shooter to target distance value in the case that the AprilTag is not visible.
-        SmartDashboard.putNumber("Shooter/TunableDistance", ShooterConstants.MINIMUM_DISTANCE);
+        SmartDashboard.putNumber("Shooter/TunableDistance", 2.0);
 
         // Publish the options for RPS calculation to Elastic Dashboard. Default option uses projectile motion calculations.
         SendableChooser<String> chooser = new SendableChooser<String>();
@@ -167,18 +167,30 @@ public class ShooterSubsystem extends SubsystemBase {
     }
 
     /**
+     * Calculates the required launch RPS based on the selected method.
+     * 
+     * @return the calculated RPS to run the flywheels.
+     */
+    public double calculateWheelRPS() {
+        double wheelRPS = 0.0;
+        String calculationType = SmartDashboard.getString("Shooter/RPSCalculationType", "RPS Projectile Motion");
+
+        if (calculationType.equals("RPS Projectile Motion")) {
+            wheelRPS = calculateTheoreticalRPS(0.0);
+        } else if (calculationType.equals("RPS Interpolation Table")) {
+            wheelRPS = calculateTableRPS(getDistance());
+        } else if (calculationType.equals("Averaged RPS")) {
+            wheelRPS = calculateAveragedRPS(getDistance());
+        }
+        
+        return wheelRPS;
+    }
+
+    /**
      * Sets the shooter motor to a RPS calculated via relevant data from Limelight.
      */
     public void setShooterRPS() {
-        double wheelRPS = 0.0;
-
-        if (SmartDashboard.getString("Shooter/RPSCalculationType", "RPS Projectile Motion").equals("RPS Projectile Motion")) {
-            wheelRPS = calculateTheoreticalRPS(0.0);
-        } else if (SmartDashboard.getString("Shooter/RPSCalculationType", "RPS Projectile Motion").equals("RPS Interpolation Table")) {
-            wheelRPS = calculateTableRPS(getDistance());
-        } else if (SmartDashboard.getString("Shooter/RPSCalculationType", "RPS Projectile Motion").equals("Averaged RPS")) {
-            wheelRPS = calculateAveragedRPS(getDistance());
-        }
+        double wheelRPS = calculateWheelRPS();
 
         // If the calculated RPS is not valid or equal to 0, stop the motor to avoid unintentional behavior.
         if (!Double.isFinite(wheelRPS) || wheelRPS == 0.0) {
@@ -234,7 +246,7 @@ public class ShooterSubsystem extends SubsystemBase {
                 }
             ), 
             m_indexer.runIndexerCommand() // Run the indexer command in parallel to feed balls into the shooter while shooting. The indexer will stop when the shoot command ends.
-        ).until(() -> calculateTheoreticalRPS(0.0) == 0.0);
+        ).until(() -> calculateWheelRPS() == 0.0);
     }
 
     /**
@@ -294,7 +306,14 @@ public class ShooterSubsystem extends SubsystemBase {
      */
     public double getDistance() {
         // Calculate the distance from the shooter to the target tag using Limelight data.
-        return Utils.calculateDistanceToTarget(limelight);
+        double distance = Utils.calculateDistanceToTarget(limelight);
+        
+        // If distance is 0.0 (no AprilTag is visible), use the Tunable Distance from SmartDashboard.
+        if (distance == 0.0) {
+            return SmartDashboard.getNumber("Shooter/TunableDistance", 2.0);
+        }
+        
+        return distance;
     }
 
     // ========================================================================
