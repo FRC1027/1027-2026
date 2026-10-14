@@ -5,8 +5,8 @@
   },
   "absoluteEncoderOffset": 220.869,
   "drive": {
-    "type": "falcon",
-    "id": 3,
+    "type": "sparkmax_neo",
+    "id": 1,
     "canbus": null
   },
   "angle": {
